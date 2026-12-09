@@ -1,0 +1,1123 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vidéo</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  min-height: 100vh;
+  background: #000;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+.zone {
+  margin: 30px auto;
+}
+
+#videoContainer {
+  display: none;
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  aspect-ratio: 16 / 9;
+  margin: 30px auto;
+}
+
+#player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#jeuContainer {
+  display: none;
+}
+
+.bouton {
+  padding: 15px 35px;
+  margin: 8px;
+  font-size: 20px;
+  color: white;
+  background: #2878d0;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.bouton:hover {
+  background: #165ba8;
+}
+
+#parcoursContainer {
+  display: none;
+  position: relative;
+  z-index: 1000;
+  pointer-events: auto;
+  width: 100%;
+  max-width: 900px;
+  margin: 12px auto 20px;
+  padding: 12px;
+  border: 1px solid #444;
+  border-radius: 10px;
+  background: #151515;
+  text-align: left;
+}
+
+#parcoursTitre {
+  margin-bottom: 8px;
+  color: #aaa;
+  font-size: 13px;
+}
+
+#historiqueChemin {
+  position: relative;
+  z-index: 1001;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: nowrap;
+  padding: 4px 2px 10px;
+  scrollbar-width: thin;
+  scrollbar-color: #2878d0 #333;
+}
+
+#historiqueChemin::-webkit-scrollbar { height: 7px; }
+#historiqueChemin::-webkit-scrollbar-track { background: #333; border-radius: 5px; }
+#historiqueChemin::-webkit-scrollbar-thumb { background: #2878d0; border-radius: 5px; }
+
+#parcoursActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+.boutonSauvegarde {
+  padding: 7px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: #fff;
+  background: #333;
+  border: 1px solid #666;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.boutonSauvegarde:hover { background: #2878d0; }
+
+.etapeHistorique {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: #2878d0;
+  color: white;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.etapeHistorique:hover {
+  background: #165ba8;
+}
+
+.etapeHistorique.etapeActive {
+  background: #555;
+  outline: 1px solid #aaa;
+}
+
+.separateurHistorique {
+  flex: 0 0 auto;
+  color: #888;
+}
+
+#timingContainer {
+  display: none;
+  width: 100%;
+  max-width: 900px;
+  margin: -18px auto 24px;
+  color: #ddd;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.timingTitre {
+  color: #aaa;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+
+#repereTempsVideo {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 6px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+#tempsDebut { text-align: left; }
+#tempsFin { text-align: right; }
+#tempsVideo { font-weight: bold; color: #fff; }
+
+#ligneTempsEcoule {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+#tempsExtrait {
+  font-variant-numeric: tabular-nums;
+}
+
+.boutonDecalage {
+  padding: 5px 10px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  color: white;
+  background: #333;
+  border: 1px solid #666;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.boutonDecalage:hover { background: #2878d0; }
+
+#menuContainer {
+  min-height: 75vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+#menuContainer h1 {
+  margin: 0 0 24px;
+  font-size: clamp(30px, 6vw, 58px);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+#menuContainer .bouton { min-width: 260px; }
+
+#choixContainer {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- MENU PRINCIPAL -->
+
+<div id="menuContainer" class="zone">
+  <h1>GTA - Scénario interactif</h1>
+  <button class="bouton" type="button" onclick="commencer()">Commencer partie</button>
+  <button class="bouton" type="button" onclick="ouvrirChargement()">Charger scénario</button>
+  <input id="fichierScenario" type="file" accept=".json,application/json" hidden onchange="chargerScenario(event)">
+</div>
+
+<!-- CHEMIN PARCOURU -->
+
+<div id="parcoursContainer">
+  <div id="parcoursTitre">Chemin parcouru</div>
+  <div id="historiqueChemin"></div>
+  <div id="parcoursActions">
+    <button class="boutonSauvegarde" type="button" onclick="enregistrerScenario()">Enregistrer sous...</button>
+  </div>
+</div>
+
+<!-- LECTEUR VIDÉO -->
+
+<div id="videoContainer">
+  <div id="player"></div>
+</div>
+
+<div id="timingContainer">
+  <div class="timingTitre">Extrait YouTube</div>
+  <div id="repereTempsVideo">
+    <span id="tempsDebut">00:00:00</span>
+    <span id="tempsVideo">00:00:00</span>
+    <span id="tempsFin">00:00:00</span>
+  </div>
+  <div class="timingTitre">Temps vidéo</div>
+  <div id="ligneTempsEcoule">
+    <button class="boutonDecalage" type="button" onclick="decalerLecture(-600)">− 10 min</button>
+    <span id="tempsExtrait">00:00:00 / 00:00:00</span>
+    <button class="boutonDecalage" type="button" onclick="decalerLecture(600)">+ 10 min</button>
+  </div>
+</div>
+
+<!-- BOUTONS DU JEU -->
+
+<div id="jeuContainer" class="zone">
+
+  <button id="boutonScene" class="bouton">
+    Démarrer le jeu
+  </button>
+
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+
+<script>
+
+// ------------------------------------
+// VIDÉOS SOURCES
+// ------------------------------------
+
+const videos = {
+
+  Anyme01: {
+    name: "Anyme01",
+    url: "https://youtu.be/ETbtGUUvSUE"
+  },
+
+  Squeezie01: {
+    name: "Squeezie01",
+    url: "https://youtu.be/aEG_HX6HfSQ?is=9epl_2foNgyhAZRK"
+},
+
+  Michou01: {
+    name: "Michou01",
+    url: "https://youtu.be/-lZakN2jvbs?is=ZvUH9gkNdCdCBqRY"
+  },
+
+  Wankil01: {
+    name: "Wankil01",
+    url: "https://youtu.be/oU2qodSQ4cY?is=8QR8XaJAoS4GyE3X"
+  }
+};
+
+// ------------------------------------
+// CONFIGURATION DES SCÈNES
+// ------------------------------------
+
+const scenes = {
+
+  premierExtrait: {
+    video: "Anyme01",
+    debut: 24,
+    fin: 153,
+    boutonFin: "Démarrer le jeu",
+    suivante: "jeu"
+  },
+
+  jeu: {
+    video: "Anyme01",
+    debut: 1966,
+    fin: 2235,
+    boutonFin: "Prologue",
+    suivante: "prologue"
+  },
+
+  prologue: {
+    video: "Squeezie01",
+    debut: 854,
+    fin: 1251,
+    choix: [
+      { texte: "Fuir à pied", scene: "arrestation" },
+      { texte: "Fuir en voiture", scene: "evasion" }
+    ]
+  },
+
+  arrestation: {
+    video: "Squeezie01",
+    debut: 1251,
+    fin: 1576,
+    choix: [
+      { texte: "Mode furtif", scene: "modeFurtif" },
+      { texte: "Chapeau de cowboy", scene: "cowboyChapeau" }
+    ]
+  },
+
+  evasion: {
+    video: "Michou01",
+    debut: 865,
+    fin: 1355,
+    choix: [
+      { texte: "Mode furtif", scene: "modeFurtif" },
+      { texte: "Chapeau de cowboy", scene: "cowboyChapeau" }
+    ]
+  },
+////////////////////////////////
+  modeFurtif: {
+    video: "Squeezie01",
+    debut: 1576,
+    fin: 3696,
+    choix: [
+      { texte: "Réessayer en Fenwick", scene: "restartFenwick" },
+      { texte: "Discipline de vie", scene: "vieDiscipline" },
+      { texte: "Prendre une douche", scene: "doucheJason" },
+      { texte: "Lucia en prison", scene: "lorePrison" }
+    ]
+  },
+
+  cowboyChapeau: {
+    video: "Wankil01",
+    debut: 1712,
+    fin: 4165,
+    choix: [
+      { texte: "Réessayer en Fenwick", scene: "restartFenwick" },
+      { texte: "Discipline de vie", scene: "vieDiscipline" },
+      { texte: "Prendre une douche", scene: "doucheJason" },
+      { texte: "Lucia en prison", scene: "lorePrison" }
+    ]
+  },
+
+  restartFenwick: {
+    video: "Anyme01",
+    debut: 3677,
+    fin: 4789,
+    choix: [
+      { texte: "Discipline de vie", scene: "vieDiscipline" },
+      { texte: "Prendre une douche", scene: "doucheJason" },
+      { texte: "Lucia en prison", scene: "lorePrison" }
+    ]
+  },
+  /////////////////////////////////////
+    vieDiscipline: { //Travaux & Routine +argRes
+        video: "Squeezie01",
+        debut: 3696,
+        fin: 5484,
+        choix: [
+          { texte: "Un loyer en SuperCar", scene: "ganjaLoyerW" },
+          { texte: "Ganjaman Vs Noob", scene: "ganjaLoyerM" },
+          { texte: "Loyer et BG", scene: "ganjaLoyerS" }
+        ]
+    },
+    doucheJason: { //Travaux & douche
+        video: "Anyme01",
+        debut: 4930,
+        fin: 5891,
+        choix: [
+          { texte: "Un loyer en SuperCar", scene: "ganjaLoyerW" },
+          { texte: "Ganjaman Vs Noob", scene: "ganjaLoyerM" },
+          { texte: "Loyer et BG", scene: "ganjaLoyerS" }
+        ]
+    },
+      
+    lorePrison: { //Travaux, Lucia & sport
+        video: "Michou01",
+        debut: 3356,
+        fin: 4438,
+        choix: [
+          { texte: "Un loyer en SuperCar", scene: "ganjaLoyerW" },
+          { texte: "Ganjaman Vs Noob", scene: "ganjaLoyerM" },
+          { texte: "Loyer et BG", scene: "ganjaLoyerS" }
+        ]
+    },
+  //-------------------------
+        ganjaLoyerW: { //loyer: supercar + butinB
+            video: "Wankil01",
+            debut: 6726,
+            fin: 7464,
+            boutonFin: "ProchainW",
+            suivante: "prochainW"
+        },
+        ganjaLoyerS: { //arg+butin+coupe
+            video: "Squeezie01",
+            debut: 6172,
+            fin: 7151,
+            boutonFin: "ProchainW",
+            suivante: "prochainW"
+        },
+        ganjaLoyerM: { //argRes+ButinSec
+            video: "Michou01",
+            debut: 4438,
+            fin: 5098,
+            boutonFin: "ProchainW",
+            suivante: "prochainW"
+    },
+    //------------------------------
+        prochainW: { //
+            video: "Wankil01",
+            debut: 9343,
+            fin: 10800,
+            boutonFin: "Squ",
+            suivante: "squ"
+        },
+        squ: { //
+            video: "Squeezie01",
+            debut: 11998,
+            fin: 14400,
+            boutonFin: "Anym",
+            suivante: "anym"
+        },
+        anym: { //
+            video: "Anyme01",
+            debut: 11745,
+            fin: 14400,
+            boutonFin: "mich",
+            suivante: "mich"
+        },
+        mich: { //??
+            video: "Michou01",
+            debut: 9682,
+            fin: 10800,
+            boutonFin: "ProchainW",
+            suivante: "prochainW"
+    },
+        mandyPublic: { //mandy flou
+            video: "Wankil01",
+            debut: 7464,
+            fin: 7981,
+            boutonFin: "reparAutoW",
+            suivante: "reparAutoW"
+        },
+        loyerMandyS: { //+18, sdb fermé
+            video: "Squeezie01",
+            debut: 8809,
+            fin: 9368,
+            boutonFin: "recupPhoenixS",
+            suivante: "recupPhoenixS"
+        },
+        noMandyM: { // no Shirley, no Mandy
+            video: "Michou01",
+            debut: 6178,
+            fin: 6592,
+            boutonFin: "recupPhoenixM",
+            suivante: "recupPhoenixM"
+    },
+    recupArme: { //ArgentRes, sport et recup arme
+        video: "Wankil01",
+        debut: 4165,
+        fin: 5136,
+        choix: [
+          { texte: "Discipline de vie", scene: "vieDiscipline" },
+          { texte: "Prendre une douche", scene: "doucheJason" },
+          { texte: "Lucia en prison", scene: "lorePrison" },
+          { texte: "Récupérer la Phoenix", scene: "prochainW" }
+        ]
+    },
+        recupArmeS: { //??
+            video: "Squeezie01",
+            debut: 5484,
+            fin: 6172,
+            boutonFin: "ganjaLoyerS",
+            suivante: "ganjaLoyerS"
+        },
+        armeM: { //bagarre, lunette
+            video: "Michou01",
+            debut: 5407,
+            fin: 6178,
+            boutonFin: "mandyM",
+            suivante: "mandyM"
+    },
+        reparAutoW: { //ultimate
+            video: "Wankil01",
+            debut: 7981,
+            fin: 8238,
+            boutonFin: "voirBrian",
+            suivante: "voirBrian"
+        },
+        reparAutoS: { //cigare
+            video: "Squeezie01",
+            debut: 7151,
+            fin: 7818,
+            boutonFin: "shirleyS",
+            suivante: "shirleyS"
+        },
+        reparAutoM: { //Auto ultimate
+            video: "Michou01",
+            debut: 5098,
+            fin: 5407,
+            boutonFin: "Récupérer votre arme",
+            suivante: "recupArmeM"
+    },
+        recupPhoenixOk: { //arg
+            video: "Wankil01",
+            debut: 5136,
+            fin: 6726,
+            boutonFin: "Loyer",
+            suivante: "loyer"
+        },
+        recupPhoenixA: { //btp
+            video: "Anyme01",
+            debut: 7772,
+            fin: 9214,
+            boutonFin: "clubEnTaxi",
+            suivante: "clubEnTaxi"
+        },
+        recupPhoenixS: { //efficace argBox
+            video: "Squeezie01",
+            debut: 9368,
+            fin: 10728,
+            boutonFin: "dodoRedneck",
+            suivante: "dodoRedneck"
+        },
+        depannPhoenixM: { //depanneuse
+            video: "Michou01",
+            debut: 6592,
+            fin: 8147,
+            boutonFin: "brianM",
+            suivante: "brianM"
+    },
+        rhumShirley: { //oiseau, noCash
+            video: "Squeezie01",
+            debut: 7818,
+            fin: 8809,
+            boutonFin: "mandyS",
+            suivante: "mandyS"
+        },
+        clubEnTaxi: { //
+            video: "Anyme01",
+            debut: 9214,
+            fin: 10610,
+            boutonFin: "brian",
+            suivante: "brian"
+        },
+        rpSanteM: { //Travaux sport Réserv
+            video: "Michou01",
+            debut: 8147,
+            fin: 9682,
+            boutonFin: "brianM",
+            suivante: "brianM"
+    },
+        rpChance: { //sport gasoilBath
+            video: "Squeezie01",
+            debut: 10728,
+            fin: 11998,
+            boutonFin: "brianS",
+            suivante: "brianS"
+        },
+//-------------------------
+        brianW: { //stunt douche arg?
+            video: "Wankil01",
+            debut: 8238,
+            fin: 9343,
+            boutonFin: "shirleyW",
+            suivante: "shirleyW"
+        }
+
+};
+
+
+// ------------------------------------
+// VARIABLES
+// ------------------------------------
+
+let player = null;
+let playerPret = false;
+let demandeLecture = false;
+
+let sceneActuelle = null;
+let sceneTerminee = false;
+let surveillance = null;
+let historique = [];
+let lectureScenario = false;
+let indexScenario = 0;
+
+
+// ------------------------------------
+// EXTRACTION ID YOUTUBE
+// ------------------------------------
+
+function extraireVideoID(url) {
+
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|shorts\/|live\/|watch\?v=))([a-zA-Z0-9_-]{11})/
+  );
+
+  return match ? match[1] : null;
+
+}
+
+
+// ------------------------------------
+// INITIALISATION YOUTUBE
+// ------------------------------------
+
+function onYouTubeIframeAPIReady() {
+
+  const premiereVideo = videos[scenes.premierExtrait.video];
+
+  player = new YT.Player('player', {
+
+    videoId: extraireVideoID(premiereVideo.url),
+
+    playerVars: {
+      controls: 1,
+      rel: 0,
+      playsinline: 1
+    },
+
+    events: {
+
+      onReady: function() {
+
+        playerPret = true;
+
+        if (demandeLecture) {
+          demandeLecture = false;
+          lireVideo();
+        }
+
+      },
+
+onStateChange: function(event) {
+
+  // En lecture de scénario sauvegardé, seule la surveillance
+  // des 250 ms déclenche le passage à la vidéo suivante.
+  if (
+    event.data === YT.PlayerState.ENDED &&
+    !lectureScenario
+  ) {
+    afficherJeu();
+  }
+
+}
+    }
+
+  });
+
+}
+
+
+// ------------------------------------
+// CHANGEMENT DE SCÈNE
+// ------------------------------------
+
+function changerScene(nomScene, libelleAction = null) {
+
+  const scene = scenes[nomScene];
+
+  if (!scene) {
+    alert("Scène non configurée : " + nomScene);
+    return;
+  }
+
+  const video = videos[scene.video];
+
+  if (!video) {
+    alert("Vidéo non configurée : " + scene.video);
+    return;
+  }
+
+  const id = extraireVideoID(video.url);
+
+  if (!id) {
+    alert("URL YouTube invalide");
+    return;
+  }
+
+  sceneActuelle = nomScene;
+  sceneTerminee = false;
+
+  // Mémoriser le choix ou l'action ayant conduit à cette scène.
+  if (libelleAction) {
+    historique.push({
+      scene: nomScene,
+      libelle: libelleAction
+    });
+    actualiserHistorique();
+  }
+
+  clearInterval(surveillance);
+
+  document.getElementById('menuContainer').style.display = 'none';
+  document.getElementById('jeuContainer').style.display = 'none';
+  document.getElementById('videoContainer').style.display = 'block';
+  document.getElementById('timingContainer').style.display = 'block';
+  document.getElementById('parcoursContainer').style.display = historique.length ? 'block' : 'none';
+
+  if (!playerPret) {
+    demandeLecture = true;
+    return;
+  }
+
+  lireVideo();
+
+}
+
+
+// ------------------------------------
+// LECTURE VIDÉO
+// ------------------------------------
+
+function lireVideo() {
+
+  const scene = scenes[sceneActuelle];
+
+  if (!scene || !playerPret) return;
+
+  clearInterval(surveillance);
+
+  const video = videos[scene.video];
+  const id = extraireVideoID(video.url);
+
+  if (!id) return;
+
+  player.loadVideoById({
+
+    videoId: id,
+    startSeconds: scene.debut,
+    endSeconds: scene.fin
+
+  });
+
+  // Surveillance de la fin de l'extrait
+
+  actualiserChronometres();
+  surveillance = setInterval(function() {
+    actualiserChronometres();
+
+    if (!player || !player.getCurrentTime) return;
+    if (player.getCurrentTime() >= scene.fin) afficherJeu();
+  }, 250);
+
+}
+
+
+// ------------------------------------
+// FIN DE LA VIDÉO
+// ------------------------------------
+function afficherJeu() {
+
+  // Protection contre les doubles déclenchements.
+  if (sceneTerminee) return;
+
+  // Marquer immédiatement la scène comme terminée.
+  sceneTerminee = true;
+
+  // Arrêter la surveillance de cette vidéo.
+  clearInterval(surveillance);
+
+  // En mode scénario chargé, enchaîner sur l'extrait suivant.
+  if (lectureScenario) {
+    avancerScenarioCharge();
+    return;
+  }
+
+  quitterPleinEcran();
+
+  if (player) {
+    player.stopVideo();
+  }
+
+  document.getElementById('videoContainer').style.display = 'none';
+  document.getElementById('timingContainer').style.display = 'none';
+  document.getElementById('jeuContainer').style.display = 'block';
+  document.getElementById('parcoursContainer').style.display = historique.length ? 'block' : 'none';
+
+  const scene = scenes[sceneActuelle];
+  const bouton = document.getElementById('boutonScene');
+
+  // Supprimer les anciens choix.
+  const anciensChoix = document.getElementById('choixContainer');
+  if (anciensChoix) anciensChoix.remove();
+
+  bouton.style.display = 'none';
+
+  if (scene.choix) {
+
+    const container = document.createElement('div');
+    container.id = 'choixContainer';
+
+    scene.choix.forEach(function(choix) {
+
+      const b = document.createElement('button');
+      b.textContent = choix.texte;
+
+      b.onclick = function() {
+        changerScene(choix.scene, choix.texte);
+      };
+
+      container.appendChild(b);
+
+    });
+
+    document.getElementById('jeuContainer').appendChild(container);
+
+  } else {
+
+    bouton.style.display = 'inline-block';
+    bouton.textContent = scene.boutonFin;
+
+    bouton.onclick = function() {
+      changerScene(scene.suivante, scene.boutonFin);
+    };
+
+  }
+
+}
+
+// ------------------------------------
+// BOUTON COMMENCER
+// ------------------------------------
+
+function commencer() {
+  lectureScenario = false;
+  indexScenario = 0;
+  historique = [];
+  actualiserHistorique();
+  changerScene("premierExtrait", "Commencer partie");
+}
+
+function ouvrirChargement() {
+  document.getElementById('fichierScenario').click();
+}
+
+// Enregistre le chemin complet au format JSON.
+async function enregistrerScenario() {
+  if (!historique.length) {
+    alert("Aucun chemin à enregistrer pour le moment.");
+    return;
+  }
+
+  const contenu = {
+    format: "gta-scenario",
+    version: 1,
+    savedAt: new Date().toISOString(),
+    path: historique.map(etape => ({ scene: etape.scene, libelle: etape.libelle }))
+  };
+  const blob = new Blob([JSON.stringify(contenu, null, 2)], { type: "application/json" });
+  const nomFichier = "scenario-gta-" + new Date().toISOString().slice(0, 10) + ".json";
+
+  // Ouvre le vrai dialogue « Enregistrer sous » sur les navigateurs compatibles.
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: nomFichier,
+        types: [{ description: "Scénario GTA", accept: { "application/json": [".json"] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return;
+    } catch (erreur) {
+      if (erreur && erreur.name === "AbortError") return;
+      console.warn("Dialogue Enregistrer sous indisponible, téléchargement classique utilisé.", erreur);
+    }
+  }
+
+  // Solution de repli : téléchargement du fichier de sauvegarde.
+  const url = URL.createObjectURL(blob);
+  const lien = document.createElement('a');
+  lien.href = url;
+  lien.download = nomFichier;
+  document.body.appendChild(lien);
+  lien.click();
+  lien.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function chargerScenario(event) {
+  const fichier = event.target.files && event.target.files[0];
+  event.target.value = "";
+  if (!fichier) return;
+
+  const lecteur = new FileReader();
+  lecteur.onload = function() {
+    try {
+      const donnees = JSON.parse(lecteur.result);
+      if (!donnees || !Array.isArray(donnees.path) || donnees.path.length === 0) {
+        throw new Error("Le fichier ne contient aucun chemin valide.");
+      }
+
+      const chemin = donnees.path.map((etape, index) => {
+        if (!etape || typeof etape.scene !== "string" || !scenes[etape.scene]) {
+          throw new Error("Scène inconnue à l'étape " + (index + 1) + ".");
+        }
+        if (!videos[scenes[etape.scene].video]) {
+          throw new Error("Vidéo manquante pour l'étape " + (index + 1) + ".");
+        }
+        return {
+          scene: etape.scene,
+          libelle: String(etape.libelle || etape.scene)
+        };
+      });
+
+      historique = chemin;
+      lectureScenario = true;
+      indexScenario = 0;
+      actualiserHistorique();
+      changerScene(historique[0].scene);
+    } catch (erreur) {
+      lectureScenario = false;
+      alert("Impossible de charger ce scénario : " + erreur.message);
+    }
+  };
+  lecteur.onerror = function() {
+    alert("Le fichier de scénario n'a pas pu être lu.");
+  };
+  lecteur.readAsText(fichier, "UTF-8");
+}
+
+function avancerScenarioCharge() {
+  indexScenario++;
+
+  if (indexScenario < historique.length) {
+    // La liste reste intacte : on joue simplement l'étape suivante.
+    changerScene(historique[indexScenario].scene);
+    actualiserHistorique();
+    return;
+  }
+
+  // Fin du visionnage du scénario chargé.
+  indexScenario = historique.length - 1;
+  lectureScenario = false;
+  sceneTerminee = true;
+  quitterPleinEcran();
+  clearInterval(surveillance);
+  if (player) player.stopVideo();
+  document.getElementById('videoContainer').style.display = 'none';
+  document.getElementById('timingContainer').style.display = 'none';
+  document.getElementById('jeuContainer').style.display = 'block';
+  document.getElementById('choixContainer')?.remove();
+  const bouton = document.getElementById('boutonScene');
+  bouton.style.display = 'inline-block';
+  bouton.textContent = "Retour au menu";
+  bouton.onclick = retourMenu;
+  bouton.title = "Le scénario est terminé";
+  actualiserHistorique();
+}
+
+function retourMenu() {
+  lectureScenario = false;
+  clearInterval(surveillance);
+  if (player) player.stopVideo();
+  sceneActuelle = null;
+  document.getElementById('videoContainer').style.display = 'none';
+  document.getElementById('timingContainer').style.display = 'none';
+  document.getElementById('jeuContainer').style.display = 'none';
+  document.getElementById('parcoursContainer').style.display = 'none';
+  document.getElementById('menuContainer').style.display = 'flex';
+}
+
+// ------------------------------------
+// AFFICHAGE DU CHEMIN ET DES CHRONOMÈTRES
+// ------------------------------------
+
+function actualiserHistorique() {
+  const container = document.getElementById('historiqueChemin');
+  if (!container) return;
+
+  container.innerHTML = '';
+
+  historique.forEach(function(etape, index) {
+    if (index > 0) {
+      const fleche = document.createElement('span');
+      fleche.className = 'separateurHistorique';
+      fleche.textContent = '›';
+      container.appendChild(fleche);
+    }
+
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.className = 'etapeHistorique';
+    element.textContent = etape.libelle;
+    element.title = 'Revoir cette étape : ' + etape.libelle;
+
+    if (lectureScenario ? index === indexScenario : (etape.scene === sceneActuelle && index === historique.length - 1)) {
+      element.classList.add('etapeActive');
+    }
+
+    element.disabled = lectureScenario;
+    element.addEventListener('click', function(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!lectureScenario) allerEtapeHistorique(index);
+    });
+
+    container.appendChild(element);
+  });
+
+  const etapeActive = container.querySelector('.etapeActive');
+  if (etapeActive) {
+    container.scrollLeft = Math.max(0, etapeActive.offsetLeft - container.offsetLeft - 8);
+  } else {
+    container.scrollLeft = container.scrollWidth;
+  }
+}
+
+// Rejoue l'étape sélectionnée et supprime les étapes qui la suivent.
+function allerEtapeHistorique(index) {
+  if (index < 0 || index >= historique.length) return;
+
+  const etape = historique[index];
+
+  // Garder uniquement le chemin jusqu'à l'étape sélectionnée.
+  historique = historique.slice(0, index + 1);
+
+  // Relancer la vidéo correspondante, puis rafraîchir le chemin
+  // pour mettre immédiatement l'étape sélectionnée en évidence.
+  changerScene(etape.scene);
+  actualiserHistorique();
+}
+
+function formaterTemps(secondes) {
+  secondes = Math.max(0, Math.floor(secondes || 0));
+  const h = Math.floor(secondes / 3600);
+  const m = Math.floor((secondes % 3600) / 60);
+  const s = secondes % 60;
+  return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
+}
+
+function actualiserChronometres() {
+  if (!player || !player.getCurrentTime || !sceneActuelle) return;
+
+  const scene = scenes[sceneActuelle];
+  if (!scene) return;
+
+  const tempsActuel = player.getCurrentTime();
+  const tempsEcoule = Math.max(0, tempsActuel - scene.debut);
+  const dureeExtrait = scene.fin - scene.debut;
+
+  document.getElementById('tempsDebut').textContent = formaterTemps(scene.debut);
+  document.getElementById('tempsVideo').textContent = formaterTemps(tempsActuel);
+  document.getElementById('tempsFin').textContent = formaterTemps(scene.fin);
+  document.getElementById('tempsExtrait').textContent =
+    formaterTemps(tempsEcoule) + ' / ' + formaterTemps(dureeExtrait);
+}
+
+// Avance ou recule dans la vidéo par pas de 10 minutes.
+function decalerLecture(decalage) {
+  if (!playerPret || !player || !player.getCurrentTime) return;
+
+  const dureeVideo = player.getDuration ? player.getDuration() : 0;
+  const tempsActuel = player.getCurrentTime();
+  let nouvellePosition = Math.max(0, tempsActuel + decalage);
+
+  if (dureeVideo > 0) {
+    nouvellePosition = Math.min(nouvellePosition, dureeVideo);
+  }
+
+  player.seekTo(nouvellePosition, true);
+  actualiserChronometres();
+}
+
+function quitterPleinEcran() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen();
+  }
+}
+
+</script>
+
+</body>
+</html>

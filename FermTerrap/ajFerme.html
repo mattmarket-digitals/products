@@ -52,12 +52,33 @@
         <h3>Renseignez vos infos.</h3>
         <br>
 
+<button type="button" id="boutonCommencer">
+    Commencez le formulaire
+</button>
+
+<br><br>
+
+<button type="button" id="boutonChargerJson">
+    Charger une fiche JSON
+</button>
+
+<input
+    type="file"
+    id="fichierJson"
+    accept=".json,application/json"
+    style="display:none;"
+>
+
+<br><br>
+<br><br>
+
+<!--
         <button type="button" id="boutonCommencer">
             Commencez le formulaire
         </button>
         <br><br>
         <br><br>
-
+-->
     </section>
 
     <!-- ================= ZONE DU FORMULAIRE ================= -->
@@ -70,6 +91,41 @@
             Merci de prendre le temps de renseigner ces informations.
             Votre contribution aidera à faire connaître votre ferme.
         </p>
+
+<div
+    id="secoursJson"
+    style="
+        display:none;
+        margin:25px 12px;
+        padding:18px;
+        border:2px solid #b36b00;
+        border-radius:8px;
+        text-align:center;
+    "
+>
+    <p>
+        L'enregistrement de votre fiche n'a pas abouti.
+        Vos réponses sont toujours présentes dans le formulaire.
+    </p>
+
+    <p>
+        Vous pouvez sauvegarder vos réponses sur votre appareil
+        et les recharger ultérieurement.
+    </p>
+
+    <button type="button" id="boutonSauvegarderJson">
+        Télécharger ma sauvegarde JSON
+    </button>
+    <br><br><br>
+</div>
+
+<!-- Espace pour que le panneau inférieur ne masque pas la sauvegarde -->
+<div
+    id="espaceApresSecours"
+    aria-hidden="true"
+    style="height:110px;"
+></div>
+
 <style>
 /* Les fieldsets restent masqués jusqu'à l'initialisation du panneau 
 #formulaireFerme fieldset {
@@ -287,14 +343,272 @@
 -->
 <!-- Bibliothèque Supabase -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<!-- Création du client Supabase -->
+<!-- Création du client Supabase
 <script src="../BIBLIO/js/supabaseClientFT.js"></script>
-
+ -->
 <script src="../BIBLIO/js/FT/MutualFormJson.js"></script>
 <script src="../BIBLIO/js/FT/MutualJsonSave.js"></script>
 <!--
 <script src="../BIBLIO/js/clefJsonSave.js"></script>
 -->
 
+<!--
+<script>
+"use strict";
+
+(() => {
+
+    const formulaire =
+        document.getElementById("formulaireFerme");
+
+    const message =
+        document.getElementById("messageFormulaire");
+
+    const secoursJson =
+        document.getElementById("secoursJson");
+
+    const boutonSauvegarder =
+        document.getElementById("boutonSauvegarderJson");
+
+    if (
+        !formulaire ||
+        !message ||
+        !secoursJson ||
+        !boutonSauvegarder
+    ) {
+        console.error(
+            "Éléments nécessaires à la sauvegarde introuvables."
+        );
+        return;
+    }
+
+    // ==================================================
+    // AFFICHAGE DU MESSAGE
+    // ==================================================
+
+    function afficherMessage(texte, classe) {
+
+        message.textContent = texte;
+
+        message.classList.remove(
+            "statut-attente",
+            "statut-erreur",
+            "statut-traitement",
+            "statut-pret"
+        );
+
+        message.classList.add(classe);
+    }
+
+    // ==================================================
+    // PROPOSER LA SAUVEGARDE LOCALE
+    // ==================================================
+
+    function proposerSauvegarde() {
+
+        secoursJson.style.display = "block";
+
+        secoursJson.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+    }
+
+    // ==================================================
+    // ENREGISTREMENT DU FORMULAIRE
+    // ==================================================
+
+    formulaire.addEventListener("submit", async evenement => {
+
+        // Empêcher le gestionnaire mutualisé de traiter
+        // une seconde fois ce formulaire.
+        evenement.preventDefault();
+        evenement.stopImmediatePropagation();
+
+        // Vérifier les champs.
+        if (!formulaire.checkValidity()) {
+
+            formulaire.reportValidity();
+
+            afficherMessage(
+                "Certains champs doivent être corrigés.",
+                "statut-erreur"
+            );
+
+            return;
+        }
+
+        // Éviter les doubles envois.
+        if (formulaire.dataset.envoiEnCours === "oui") {
+            return;
+        }
+
+        formulaire.dataset.envoiEnCours = "oui";
+
+        const boutonSubmit = formulaire.querySelector(
+            'button[type="submit"], input[type="submit"]'
+        );
+
+        if (boutonSubmit) {
+            boutonSubmit.disabled = true;
+        }
+
+        secoursJson.style.display = "none";
+
+        try {
+
+            // Vérifier la présence du convertisseur JSON.
+            if (typeof window.clefJsonForm !== "function") {
+                throw new Error(
+                    "La fonction de conversion JSON est indisponible."
+                );
+            }
+
+            // Vérifier la connexion Supabase.
+            if (!window.clientSupabase) {
+                throw new Error(
+                    "La connexion à Supabase n'est pas disponible."
+                );
+            }
+
+            afficherMessage(
+                "Envoi des réponses à Supabase…",
+                "statut-traitement"
+            );
+
+            // Préparer les données avec la fonction mutualisée.
+            const { userMail, repJson } =
+                window.clefJsonForm(formulaire);
+
+            if (!userMail) {
+                throw new Error(
+                    "L'adresse e-mail d'identification est obligatoire."
+                );
+            }
+
+            // Enregistrer dans la table FermeInfo.
+            const { error } = await window.clientSupabase
+                .from("FermeInfo")
+                .insert({
+                    userMail: userMail,
+                    repJson: repJson
+                });
+
+            if (error) {
+                throw error;
+            }
+
+            // Enregistrement réussi.
+            afficherMessage(
+                "Merci ! Votre fiche a bien été enregistrée.",
+                "statut-pret"
+            );
+
+            console.log(
+                "Enregistrement réussi dans FermeInfo."
+            );
+
+            // Redirection uniquement après réussite.
+            window.location.href = "lireFermeInfo.html";
+
+        } catch (erreur) {
+
+            console.error(
+                "Échec de l'enregistrement :",
+                erreur
+            );
+
+            afficherMessage(
+                "L'enregistrement n'a pas abouti. " +
+                (erreur.message || "Une erreur est survenue."),
+                "statut-erreur"
+            );
+
+            // Ne pas effacer le formulaire.
+            // Proposer le téléchargement du JSON.
+            proposerSauvegarde();
+
+        } finally {
+
+            delete formulaire.dataset.envoiEnCours;
+
+            if (boutonSubmit) {
+                boutonSubmit.disabled = false;
+            }
+        }
+    });
+
+    // ==================================================
+    // TÉLÉCHARGEMENT DU JSON SUR L'APPAREIL
+    // ==================================================
+
+    boutonSauvegarder.addEventListener("click", () => {
+
+        try {
+
+            if (typeof window.clefJsonForm !== "function") {
+                throw new Error(
+                    "La fonction de conversion JSON est indisponible."
+                );
+            }
+
+            // Récupérer les données actuelles du formulaire.
+            const { userMail, repJson } =
+                window.clefJsonForm(formulaire);
+
+            // Conserver exactement la structure du convertisseur.
+            const sauvegarde = {
+                userMail: userMail,
+                repJson: repJson
+            };
+
+            const contenu = JSON.stringify(
+                sauvegarde,
+                null,
+                2
+            );
+
+            const fichier = new Blob(
+                [contenu],
+                { type: "application/json;charset=utf-8" }
+            );
+
+            const url = URL.createObjectURL(fichier);
+
+            const lien = document.createElement("a");
+
+            lien.href = url;
+            lien.download = "sauvegarde_FermTerrap.json";
+
+            document.body.appendChild(lien);
+            lien.click();
+            lien.remove();
+
+            setTimeout(() => {
+                URL.revokeObjectURL(url);
+            }, 1000);
+
+            afficherMessage(
+                "La sauvegarde JSON a été préparée.",
+                "statut-pret"
+            );
+
+        } catch (erreur) {
+
+            console.error(
+                "Erreur lors de la sauvegarde JSON :",
+                erreur
+            );
+
+            alert(
+                "Impossible de créer la sauvegarde JSON.\n\n" +
+                erreur.message
+            );
+        }
+    });
+
+})();
+</script>
+-->
 </body>
 </html>

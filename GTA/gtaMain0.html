@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Vidéo</title>
+
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  min-height: 100vh;
+  background: #000;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+.zone {
+  margin: 30px auto;
+}
+
+#videoContainer {
+  display: none;
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  aspect-ratio: 16 / 9;
+  margin: 30px auto;
+}
+
+#player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#jeuContainer {
+  display: none;
+}
+
+.bouton {
+  padding: 15px 35px;
+  font-size: 20px;
+  color: white;
+  background: #2878d0;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.bouton:hover {
+  background: #165ba8;
+}
+
+#replayContainer {
+  position: fixed;
+  bottom: 20px;
+  left: 0;
+  width: 100%;
+  text-align: center;
+}
+
+#replay {
+  background: #555;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- BOUTON DE DÉPART -->
+
+<div id="debutContainer" class="zone">
+
+  <button class="bouton" onclick="commencer()">
+    Commencer
+  </button>
+
+</div>
+
+
+<!-- LECTEUR VIDÉO -->
+
+<div id="videoContainer">
+
+  <div id="player"></div>
+
+</div>
+
+
+<!-- BOUTONS DU JEU -->
+
+<div id="jeuContainer" class="zone">
+
+  <button id="boutonScene" class="bouton">
+    Démarrer le jeu
+  </button>
+
+  <div id="replayContainer" style="display:none;">
+
+    <button id="replay" class="bouton" onclick="replay()">
+      ↻ Replay
+    </button>
+
+  </div>
+
+</div>
+
+
+<script src="https://www.youtube.com/iframe_api"></script>
+
+<script>
+
+const videos = {
+  Anyme01: {
+    name: "Anyme01",
+    url: "https://youtu.be/ETbtGUUvSUE"
+  },
+
+  Squeezie01: {
+    name: "Squeezie01",
+    url: "https://youtu.be/aEG_HX6HfSQ?is=9epl_2foNgyhAZRK"
+  }
+};
+
+// ------------------------------------
+// CONFIGURATION DES SCÈNES
+// ------------------------------------
+
+const scenes = {
+
+  premierExtrait: {
+    video: "Anyme01",
+    debut: 24,
+    fin: 153,
+    boutonFin: "Démarrer le jeu",
+    suivante: "jeu"
+  },
+
+  jeu: {
+    video: "Anyme01",
+    debut: 1966,
+    fin: 2235,
+    boutonFin: "Prologue",
+    suivante: "prologue"
+  },
+
+  prologue: {
+    video: "Squeezie01",
+    debut: 854,
+    fin: 1251,
+    choix: [
+      {
+        texte: "Se faire arrêter",
+        scene: "arrestation"
+      },
+      {
+        texte: "S'échapper",
+        scene: "evasion"
+      }
+    ]
+  }
+
+};
+/*
+    arrestation: {
+  url: "",
+  debut: 0,
+  fin: 0,
+  boutonFin: "Continuer",
+  suivante: ""
+},
+
+evasion: {
+  url: "",
+  debut: 0,
+  fin: 0,
+  boutonFin: "Continuer",
+  suivante: ""
+}
+    */
+};
+
+
+// ------------------------------------
+// VARIABLES
+// ------------------------------------
+
+let player = null;
+let playerPret = false;
+
+let sceneActuelle = null;
+let derniereScene = null;
+
+let sceneTerminee = false;
+let surveillance = null;
+
+
+// ------------------------------------
+// EXTRACTION ID YOUTUBE
+// ------------------------------------
+
+function extraireVideoID(url) {
+
+  const match = url.match(
+    /(?:youtu\.be\/|youtube\.com\/(?:embed\/|shorts\/|live\/|watch\?v=))([a-zA-Z0-9_-]{11})/
+  );
+
+  return match ? match[1] : null;
+
+}
+
+
+// ------------------------------------
+// INITIALISATION YOUTUBE
+// ------------------------------------
+
+function onYouTubeIframeAPIReady() {
+
+  player = new YT.Player('player', {
+
+    videoId: extraireVideoID(scenes.premierExtrait.url),
+
+    playerVars: {
+      controls: 1,
+      rel: 0,
+      playsinline: 1
+    },
+
+    events: {
+
+      onReady: function() {
+
+        playerPret = true;
+
+      },
+
+      onStateChange: function(event) {
+
+        if (event.data === YT.PlayerState.ENDED) {
+
+          afficherJeu();
+
+        }
+
+      }
+
+    }
+
+  });
+
+}
+
+
+// ------------------------------------
+// CHANGEMENT DE SCÈNE
+// ------------------------------------
+
+function changerScene(nomScene) {
+
+  const scene = scenes[nomScene];
+
+  if (!scene) {
+    alert("Scène non configurée : " + nomScene);
+    return;
+  }
+
+  const video = videos[scene.video];
+
+  if (!video) {
+    alert("Vidéo non configurée : " + scene.video);
+    return;
+  }
+
+  sceneActuelle = nomScene;
+  derniereScene = nomScene;
+  sceneTerminee = false;
+
+  // Récupération des paramètres
+  videoURL = video.url;
+  debut = scene.debut;
+  fin = scene.fin;
+
+  document.getElementById('debutContainer').style.display = 'none';
+  document.getElementById('jeuContainer').style.display = 'none';
+  document.getElementById('videoContainer').style.display = 'block';
+
+  if (!playerPret) {
+    demandeLecture = true;
+    return;
+  }
+
+  lireVideo();
+}
+
+// ------------------------------------
+// LECTURE VIDÉO
+// ------------------------------------
+
+function lireVideo() {
+
+  const scene = scenes[sceneActuelle];
+
+  if (!scene || !playerPret) return;
+
+  clearInterval(surveillance);
+
+  const id = extraireVideoID(scene.url);
+
+  if (!id) {
+
+    alert("URL YouTube invalide");
+
+    return;
+
+  }
+
+  player.loadVideoById({
+
+    videoId: id,
+
+    startSeconds: scene.debut,
+    endSeconds: scene.fin
+
+  });
+
+  // Surveillance de la fin de l'extrait
+
+  surveillance = setInterval(function() {
+
+    if (!player || !player.getCurrentTime) return;
+
+    const temps = player.getCurrentTime();
+
+    if (temps >= scene.fin) {
+
+      afficherJeu();
+
+    }
+
+  }, 250);
+
+}
+
+
+// ------------------------------------
+// FIN DE LA VIDÉO
+// ------------------------------------
+
+function afficherJeu() {
+
+  if (sceneTerminee) return;
+  sceneTerminee = true;
+
+  clearInterval(surveillance);
+
+  if (player) {
+    player.stopVideo();
+  }
+
+  document.getElementById('videoContainer').style.display = 'none';
+  document.getElementById('jeuContainer').style.display = 'block';
+
+  const scene = scenes[sceneActuelle];
+
+  const bouton = document.getElementById('boutonScene');
+
+  // Supprimer les anciens boutons de choix
+  document.getElementById('choixContainer')?.remove();
+
+  if (scene.choix) {
+
+    bouton.style.display = 'none';
+
+    const container = document.createElement('div');
+    container.id = 'choixContainer';
+
+    scene.choix.forEach(function(choix) {
+
+      const btn = document.createElement('button');
+
+      btn.className = 'bouton';
+      btn.textContent = choix.texte;
+
+      btn.onclick = function() {
+        changerScene(choix.scene);
+      };
+
+      container.appendChild(btn);
+
+    });
+
+    document.getElementById('jeuContainer')
+      .insertBefore(container, document.getElementById('replayContainer'));
+
+  } else {
+
+    bouton.style.display = 'inline-block';
+    bouton.textContent = scene.boutonFin;
+
+    bouton.onclick = function() {
+      changerScene(scene.suivante);
+    };
+
+  }
+
+  document.getElementById('replayContainer').style.display = 'block';
+}
+
+
+// ------------------------------------
+// BOUTON COMMENCER
+// ------------------------------------
+
+function commencer() {
+
+  changerScene("premierExtrait");
+
+}
+
+
+// ------------------------------------
+// BOUTON REPLAY
+// ------------------------------------
+
+function replay() {
+
+  if (derniereScene) {
+
+    changerScene(derniereScene);
+
+  }
+
+}
+
+</script>
+
+</body>
+</html>

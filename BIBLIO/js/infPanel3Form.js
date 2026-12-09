@@ -197,14 +197,109 @@ const espaceModalites = params.modaliteRowGap || "12px";
         </style>
     `);
 
+// ==================================================
+// AJUSTEMENT DU BAS DE LA ZONE DE VISUALISATION
+// ==================================================
 
+const zoneFormulaire = document.getElementById("zoneFormulaire");
+const panneauInferieur = document.getElementById("infPanel");
+const phraseFinale = document.getElementById("phraseFinale");
+
+if (zoneFormulaire && panneauInferieur && phraseFinale) {
+
+    // Création d'un espace après la phrase finale
+    const espaceBas = document.createElement("div");
+
+    espaceBas.id = "espaceBasFormulaire";
+    espaceBas.setAttribute("aria-hidden", "true");
+
+    phraseFinale.insertAdjacentElement("afterend", espaceBas);
+
+    function ajusterEspaceBas() {
+
+        const hauteurPanneau =
+            panneauInferieur.getBoundingClientRect().height;
+
+        // Ne pas calculer tant que la zone est masquée
+        if (hauteurPanneau === 0) return;
+
+        // Hauteur du panneau + marge de sécurité
+        espaceBas.style.height =
+            `${Math.ceil(hauteurPanneau) + 25}px`;
+    }
+
+    // Ajustement lors du redimensionnement
+    window.addEventListener("resize", ajusterEspaceBas);
+
+    // Observer l'apparition de la zone du formulaire
+    const observateurZone = new MutationObserver(() => {
+
+        if (getComputedStyle(zoneFormulaire).display !== "none") {
+            requestAnimationFrame(ajusterEspaceBas);
+        }
+    });
+
+    observateurZone.observe(zoneFormulaire, {
+        attributes: true,
+        attributeFilter: ["style", "class"]
+    });
+
+    // Premier essai
+    ajusterEspaceBas();
+}
+/*
+const zoneFormulaire = document.getElementById("zoneFormulaire");
+const panneauInferieur = document.getElementById("infPanel");
+
+function ajusterEspaceBas() {
+
+    if (!zoneFormulaire || !panneauInferieur) return;
+
+    const hauteurPanneau =
+        panneauInferieur.getBoundingClientRect().height;
+
+    // Espace sous la phrase finale, au-delà du panneau fixe
+    zoneFormulaire.style.paddingBottom =
+        `${Math.ceil(hauteurPanneau) + 25}px`;
+}
+
+ajusterEspaceBas();
+
+window.addEventListener("resize", ajusterEspaceBas);
+*/
     // ==================================================
     // 4. RÉCUPÉRATION DES BOUTONS
     // ==================================================
 
     const boutonGauche = document.getElementById("infPanelGauche");
     const boutonDroite = document.getElementById("infPanelDroite");
+/*
+// ==================================================
+// AJUSTEMENT DE L'ESPACE SOUS LE FORMULAIRE
+// ==================================================
 
+const panneauInferieur = document.getElementById("infPanel");
+
+function ajusterEspaceBas() {
+
+    if (!panneauInferieur) return;
+
+    // Hauteur réelle du panneau inférieur
+    const hauteurPanneau =
+        panneauInferieur.getBoundingClientRect().height;
+
+    // Espace supplémentaire pour que le panneau
+    // ne masque pas la fin du formulaire.
+    formulaire.style.paddingBottom =
+        `${Math.ceil(hauteurPanneau) + 20}px`;
+}
+
+// Premier ajustement
+ajusterEspaceBas();
+
+// Nouvel ajustement si les dimensions de l'écran changent
+window.addEventListener("resize", ajusterEspaceBas);
+*/
     const boutonSubmit = formulaire.querySelector(
         'button[type="submit"], input[type="submit"]'
     );
@@ -427,11 +522,12 @@ boutonGauche.addEventListener("click", () => {
     // ==================================================
     // 10. NAVIGATION VERS LE FIELDSET SUIVANT
     // ==================================================
-
-
 boutonDroite.addEventListener("click", () => {
 
     // Au dernier fieldset : déclencher le submit.
+    // La vérification et la confirmation seront faites
+    // dans la section 12.
+
     if (indexActuel === fieldsets.length - 1) {
 
         if (typeof formulaire.requestSubmit === "function") {
@@ -468,7 +564,44 @@ boutonDroite.addEventListener("click", () => {
     afficherFieldset(indexActuel + 1);
 
 });
-
+/*
+boutonDroite.addEventListener("click", () => {
+    // Au dernier fieldset : demander confirmation avant l'envoi.
+    if (indexActuel === fieldsets.length - 1) {
+        const confirmation = window.confirm(
+            "Voulez-vous vraiment envoyer le formulaire ?"
+        );
+        // Si l'utilisateur annule, on ne fait rien.
+        if (!confirmation) {
+            return;
+        }
+        if (typeof formulaire.requestSubmit === "function") {
+            if (boutonSubmit) {
+                formulaire.requestSubmit(boutonSubmit);
+            } else {
+                formulaire.requestSubmit();
+            }
+        } else {
+            console.error(
+                "Votre navigateur ne permet pas requestSubmit()."
+            );
+        }
+        return;
+    }
+    // Mode pasapas : vérifier avant de continuer.
+    if (modeValidation === "pasapas") {
+        const erreur = premierChampInvalide(
+            fieldsets[indexActuel]
+        );
+        if (erreur) {
+            signalerErreur(erreur);
+            return;
+        }
+    }
+    // Passage à l'étape suivante.
+    afficherFieldset(indexActuel + 1);
+});
+*/
 /*
 boutonDroite.addEventListener("click", () => {
 
@@ -532,11 +665,44 @@ boutonDroite.addEventListener("click", () => {
         return null;
     }
 
-
     // ==================================================
     // 12. CONTRÔLE AU MOMENT DU SUBMIT
     // ==================================================
+formulaire.addEventListener("submit", evenement => {
 
+    // 1. Vérification de tous les champs
+    const erreur = premiereErreurFormulaire();
+
+    if (erreur) {
+
+        evenement.preventDefault();
+        evenement.stopImmediatePropagation();
+
+        signalerErreur(erreur);
+
+        return;
+    }
+
+    // 2. Tous les champs sont valides :
+    // demander confirmation avant la sauvegarde.
+
+    const confirmation = window.confirm(
+        "Tous les champs obligatoires sont correctement renseignés.\n\n" +
+        "Voulez-vous vraiment envoyer le formulaire ?"
+    );
+
+    if (!confirmation) {
+
+        evenement.preventDefault();
+        evenement.stopImmediatePropagation();
+
+        return;
+    }
+
+    // 3. Confirmation acceptée :
+    // les autres gestionnaires Submit peuvent continuer.
+});
+/*
     formulaire.addEventListener("submit", evenement => {
 
         const erreur = premiereErreurFormulaire();
@@ -554,7 +720,7 @@ boutonDroite.addEventListener("click", () => {
         // Si aucune erreur :
         // les autres gestionnaires Submit peuvent continuer.
     });
-
+*/
 
     // ==================================================
     // 13. MODE ALLFORM

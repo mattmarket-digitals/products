@@ -436,24 +436,196 @@ const scenes = {
             video: "Wankil01",
             debut: 6726,
             fin: 7464,
-            boutonFin: "ProchainW",
-            suivante: "prochainW"
+            choix: [
+              { texte: "Rencontrer les Kingfishers", scene: "armeM" },
+              { texte: "Récupérer votre arme", scene: "recupArmeS" },
+              { texte: "Sport et flingue", scene: "recupArmeW" }
+            ]
         },
         ganjaLoyerS: { //arg+butin+coupe
             video: "Squeezie01",
             debut: 6172,
             fin: 7151,
-            boutonFin: "ProchainW",
-            suivante: "prochainW"
+            choix: [
+              { texte: "Rencontrer les Kingfishers", scene: "armeM" },
+              { texte: "Récupérer votre arme", scene: "recupArmeS" },
+              { texte: "Sport et flingue", scene: "recupArmeW" }
+            ]
         },
         ganjaLoyerM: { //argRes+ButinSec
             video: "Michou01",
             debut: 4438,
             fin: 5098,
-            boutonFin: "ProchainW",
-            suivante: "prochainW"
+            choix: [
+              { texte: "Rencontrer les Kingfishers", scene: "armeM" },
+              { texte: "Récupérer votre arme", scene: "recupArmeS" },
+              { texte: "Sport et flingue", scene: "recupArmeW" }
+            ]
     },
     //------------------------------
+        recupArmeS: { //??
+            video: "Squeezie01",
+            debut: 5484,
+            fin: 6172,
+            choix: [
+              { texte: "Sport et baignoire", scene: "rpChance" },
+              { texte: "Sortie en ville", scene: "clubEnTaxi" }
+            ]
+        },
+        armeM: { //bagarre, lunette
+            video: "Michou01",
+            debut: 5407,
+            fin: 6178,
+            choix: [
+              { texte: "Sport et baignoire", scene: "rpChance" },
+              { texte: "Sortie en ville", scene: "clubEnTaxi" }
+            ]
+        },
+        recupArmeW: { //ArgentRes, sport et recup arme
+            video: "Wankil01",
+            debut: 4165,
+            fin: 5136,
+            choix: [
+              { texte: "Sport et baignoire", scene: "rpChance" },
+              { texte: "Sortie en ville", scene: "clubEnTaxi" }
+            ]
+        },
+    //------------------------------
+        clubEnTaxi: { //
+            video: "Anyme01",
+            debut: 9214,
+            fin: 10610,
+            choix: [
+              { texte: "Un bon cigare", scene: "reparAutoS" },
+              { texte: "Ultimate Galando", scene: "reparAutoW" },
+              { texte: "Réparer la caisse", scene: "reparAutoM" }
+            ]
+        },
+        rpChance: { //sport gasoilBath
+            video: "Squeezie01",
+            debut: 10728,
+            fin: 11998,
+            choix: [
+              { texte: "Un bon cigare", scene: "reparAutoS" },
+              { texte: "Ultimate Galando", scene: "reparAutoW" },
+              { texte: "Réparer la caisse", scene: "reparAutoM" }
+            ]
+        },
+//-------------------------
+        reparAutoW: { //ultimate
+            video: "Wankil01",
+            debut: 7981,
+            fin: 8238,
+            choix: [
+              { texte: "Rhum et oiseau pirate", scene: "rhumShirley" },
+              { texte: "Pas de procrastination", scene: "rpSanteM" }
+            ]
+        },
+        reparAutoS: { //cigare
+            video: "Squeezie01",
+            debut: 7151,
+            fin: 7818,
+            choix: [
+              { texte: "Rhum et oiseau pirate", scene: "rhumShirley" },
+              { texte: "Pas de procrastination", scene: "rpSanteM" }
+            ]
+        },
+        reparAutoM: { //Auto ultimate
+            video: "Michou01",
+            debut: 5098,
+            fin: 5407,
+            choix: [
+              { texte: "Rhum et oiseau pirate", scene: "rhumShirley" },
+              { texte: "Pas de procrastination", scene: "rpSanteM" }
+            ]
+    },
+//------------------------------------
+        rhumShirley: { //oiseau, noCash
+            video: "Squeezie01",
+            debut: 7818,
+            fin: 8809,
+            choix: [
+              { texte: "Efficace !", scene: "recupPhoenixS" },
+              { texte: "Prendre dépanneuse", scene: "depannPhoenixM" },
+              { texte: "BTP au comico", scene: "recupPhoenixA" },
+              { texte: "Recupérer la Phoenix", scene: "recupPhoenixOk" }
+            ]
+        },
+        rpSanteM: { //Travaux sport Réserv
+            video: "Michou01",
+            debut: 8147,
+            fin: 9682,
+            choix: [
+              { texte: "Efficace !", scene: "recupPhoenixS" },
+              { texte: "Prendre dépanneuse", scene: "depannPhoenixM" },
+              { texte: "BTP au comico", scene: "recupPhoenixA" },
+              { texte: "Recupérer la Phoenix", scene: "recupPhoenixOk" }
+            ]
+    },
+//-------------------------
+        recupPhoenixOk: { //arg
+            video: "Wankil01",
+            debut: 5136,
+            fin: 6726,
+            choix: [
+              { texte: "Secret gardé", scene: "noMandyM" },
+              { texte: "Loyer plus que payé", scene: "loyerMandyS" },
+              { texte: "Loyer de Mandy", scene: "mandyPublic" }
+            ]
+        },
+        recupPhoenixA: { //btp
+            video: "Anyme01",
+            debut: 7772,
+            fin: 9214,
+            choix: [
+              { texte: "Secret gardé", scene: "noMandyM" },
+              { texte: "Loyer plus que payé", scene: "loyerMandyS" },
+              { texte: "Loyer de Mandy", scene: "mandyPublic" }
+            ]
+        },
+        recupPhoenixS: { //efficace argBox
+            video: "Squeezie01",
+            debut: 9368,
+            fin: 10728,
+            choix: [
+              { texte: "Secret gardé", scene: "noMandyM" },
+              { texte: "Loyer plus que payé", scene: "loyerMandyS" },
+              { texte: "Loyer de Mandy", scene: "mandyPublic" }
+            ]
+        },
+        depannPhoenixM: { //depanneuse
+            video: "Michou01",
+            debut: 6592,
+            fin: 8147,
+            choix: [
+              { texte: "Secret gardé", scene: "noMandyM" },
+              { texte: "Loyer plus que payé", scene: "loyerMandyS" },
+              { texte: "Loyer de Mandy", scene: "mandyPublic" }
+            ]
+    },
+//------------------------------
+        mandyPublic: { //mandy flou
+            video: "Wankil01",
+            debut: 7464,
+            fin: 7981,
+            boutonFin: "brianW",
+            suivante: "brianW"
+        },
+        loyerMandyS: { //+18, sdb fermé
+            video: "Squeezie01",
+            debut: 8809,
+            fin: 9368,
+            boutonFin: "brianW",
+            suivante: "brianW"
+        },
+        noMandyM: { // no Shirley, no Mandy
+            video: "Michou01",
+            debut: 6178,
+            fin: 6592,
+            boutonFin: "brianW",
+            suivante: "brianW"
+    },
+//-------------------------
         prochainW: { //
             video: "Wankil01",
             debut: 9343,
@@ -482,136 +654,12 @@ const scenes = {
             boutonFin: "ProchainW",
             suivante: "prochainW"
     },
-        mandyPublic: { //mandy flou
-            video: "Wankil01",
-            debut: 7464,
-            fin: 7981,
-            boutonFin: "reparAutoW",
-            suivante: "reparAutoW"
-        },
-        loyerMandyS: { //+18, sdb fermé
-            video: "Squeezie01",
-            debut: 8809,
-            fin: 9368,
-            boutonFin: "recupPhoenixS",
-            suivante: "recupPhoenixS"
-        },
-        noMandyM: { // no Shirley, no Mandy
-            video: "Michou01",
-            debut: 6178,
-            fin: 6592,
-            boutonFin: "recupPhoenixM",
-            suivante: "recupPhoenixM"
-    },
-    recupArme: { //ArgentRes, sport et recup arme
-        video: "Wankil01",
-        debut: 4165,
-        fin: 5136,
-        choix: [
-          { texte: "Discipline de vie", scene: "vieDiscipline" },
-          { texte: "Prendre une douche", scene: "doucheJason" },
-          { texte: "Lucia en prison", scene: "lorePrison" },
-          { texte: "Récupérer la Phoenix", scene: "prochainW" }
-        ]
-    },
-        recupArmeS: { //??
-            video: "Squeezie01",
-            debut: 5484,
-            fin: 6172,
-            boutonFin: "ganjaLoyerS",
-            suivante: "ganjaLoyerS"
-        },
-        armeM: { //bagarre, lunette
-            video: "Michou01",
-            debut: 5407,
-            fin: 6178,
-            boutonFin: "mandyM",
-            suivante: "mandyM"
-    },
-        reparAutoW: { //ultimate
-            video: "Wankil01",
-            debut: 7981,
-            fin: 8238,
-            boutonFin: "voirBrian",
-            suivante: "voirBrian"
-        },
-        reparAutoS: { //cigare
-            video: "Squeezie01",
-            debut: 7151,
-            fin: 7818,
-            boutonFin: "shirleyS",
-            suivante: "shirleyS"
-        },
-        reparAutoM: { //Auto ultimate
-            video: "Michou01",
-            debut: 5098,
-            fin: 5407,
-            boutonFin: "Récupérer votre arme",
-            suivante: "recupArmeM"
-    },
-        recupPhoenixOk: { //arg
-            video: "Wankil01",
-            debut: 5136,
-            fin: 6726,
-            boutonFin: "Loyer",
-            suivante: "loyer"
-        },
-        recupPhoenixA: { //btp
-            video: "Anyme01",
-            debut: 7772,
-            fin: 9214,
-            boutonFin: "clubEnTaxi",
-            suivante: "clubEnTaxi"
-        },
-        recupPhoenixS: { //efficace argBox
-            video: "Squeezie01",
-            debut: 9368,
-            fin: 10728,
-            boutonFin: "dodoRedneck",
-            suivante: "dodoRedneck"
-        },
-        depannPhoenixM: { //depanneuse
-            video: "Michou01",
-            debut: 6592,
-            fin: 8147,
-            boutonFin: "brianM",
-            suivante: "brianM"
-    },
-        rhumShirley: { //oiseau, noCash
-            video: "Squeezie01",
-            debut: 7818,
-            fin: 8809,
-            boutonFin: "mandyS",
-            suivante: "mandyS"
-        },
-        clubEnTaxi: { //
-            video: "Anyme01",
-            debut: 9214,
-            fin: 10610,
-            boutonFin: "brian",
-            suivante: "brian"
-        },
-        rpSanteM: { //Travaux sport Réserv
-            video: "Michou01",
-            debut: 8147,
-            fin: 9682,
-            boutonFin: "brianM",
-            suivante: "brianM"
-    },
-        rpChance: { //sport gasoilBath
-            video: "Squeezie01",
-            debut: 10728,
-            fin: 11998,
-            boutonFin: "brianS",
-            suivante: "brianS"
-        },
-//-------------------------
         brianW: { //stunt douche arg?
             video: "Wankil01",
             debut: 8238,
             fin: 9343,
-            boutonFin: "shirleyW",
-            suivante: "shirleyW"
+            boutonFin: "squ",
+            suivante: "squ"
         }
 
 };

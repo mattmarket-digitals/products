@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Braquage – Bijouterie</title>
+<meta name="claude:search" content="Mini-jeu 3D à la première personne : braquer une bijouterie. Menacer le personnel, vider la caisse et les vitrines, enfoncer la porte, couper l’alarme, détruire les caméras, ouvrir ou faire sauter le coffre, puis fuir en voiture avant la police. Contrôles tactiles mobiles, sons synthétisés, style low-poly nocturne façon GTA.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{--ink:#f4f1e8;--gold:#f5c542;--red:#ff3b4e;--bg:#0b0d12}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif;touch-action:none}
+canvas{display:block;position:fixed;inset:0}
+#hud{position:fixed;inset:0;display:none;pointer-events:none}
+#money{position:absolute;left:14px;top:max(10px,env(safe-area-inset-top));font:700 30px/1 Georgia,serif;color:var(--gold);text-shadow:0 2px 6px #000}
+#chk{position:absolute;left:14px;top:calc(max(10px,env(safe-area-inset-top)) + 40px);font:12px/1.5 system-ui,sans-serif;text-shadow:0 1px 3px #000;opacity:.9;white-space:pre}
+#stat{position:absolute;right:14px;top:max(10px,env(safe-area-inset-top));font:700 15px/1.4 system-ui,sans-serif;text-align:right;text-shadow:0 1px 4px #000}
+#msg{position:absolute;left:50%;top:28%;transform:translateX(-50%);width:80%;text-align:center;font:700 19px/1.3 Georgia,serif;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .3s}
+#cross{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid #fff9;border-radius:50%}
+#vig{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(transparent 40%,#c00 130%)}
+#fl{position:fixed;inset:0;pointer-events:none;opacity:0;background:#fff}
+.btn{position:fixed;pointer-events:auto;display:none;align-items:center;justify-content:center;text-align:center;border-radius:50px;font:700 14px/1.1 system-ui,sans-serif;touch-action:none;overflow:hidden}
+#fire{right:calc(22px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:96px;height:96px;background:#d92b3acc;border:3px solid #fff8;font-size:18px}
+#act{right:calc(132px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:140px;height:80px;background:#1b1d24d9;border:3px solid var(--gold);color:var(--gold);padding:6px}
+#bar{position:absolute;left:0;bottom:0;height:8px;width:0;background:var(--gold)}
+#stick{position:fixed;width:100px;height:100px;border-radius:50%;border:3px solid #fff6;display:none;pointer-events:none}
+#stick i{position:absolute;left:30px;top:30px;width:40px;height:40px;border-radius:50%;background:#fffa}
+.ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:radial-gradient(#1c2233,#07080c)}
+.ov h1{margin:0;font:700 40px/1 Georgia,serif;color:var(--gold);letter-spacing:.02em}
+.ov p{margin:0;max-width:34em;font:15px/1.5 system-ui,sans-serif;color:#d8d5cc}
+.ov button{pointer-events:auto;padding:14px 38px;font:700 18px Georgia,serif;color:#111;background:var(--gold);border:0;border-radius:40px}
+</style></head><body>
+<div id="hud"><div id="money">$0</div><div id="chk"></div><div id="stat"></div><div id="msg"></div><div id="cross"></div></div>
+<div id="vig"></div><div id="fl"></div>
+<div id="stick"><i></i></div>
+<div class="btn" id="fire">TIR</div>
+<div class="btn" id="act"><span id="lab">—</span><b id="bar"></b></div>
+<div class="ov" id="start"><h1>Braquage</h1>
+<p>Menacez le personnel, videz la caisse et arrachez le code du coffre. Brisez les vitrines, enfoncez la porte du personnel : chaque effraction relie l’alarme. Coupez-la en réserve, détruisez les caméras, ouvrez ou faites sauter le coffre. Si l’alarme sonne ou si un civil s’enfuit, la police arrive. Filez en voiture.</p>
+<p>Joystick à gauche · glisser à droite pour viser · TIR · ACTION (maintenir pour les actions longues)</p>
+<button id="go">Entrer dans la bijouterie</button></div>
+<div class="ov" id="end" style="display:none"><h1 id="et"></h1><p id="ed"></p><button onclick="location.reload()">Rejouer</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),rnd=(a,b)=>a+Math.random()*(b-a);
+/* ---------- SONS (synthèse WebAudio) ---------- */
+let AC,MG,NB,eo;
+function initA(){AC=new(window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.gain.value=.7;MG.connect(AC.destination);
+NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;s.loop=true;f.type='lowpass';f.frequency.value=260;g.gain.value=.05;s.connect(f);f.connect(g);g.connect(MG);s.start()}
+function tn(f,f2,d,ty='sine',v=.3,dl=0){if(!AC)return;const t=AC.currentTime+dl,o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(f2,1),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(MG);o.start(t);o.stop(t+d+.05)}
+function nz(d,ty,f,v=.3,dl=0,f2){if(!AC)return;const t=AC.currentTime+dl,s=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;fl.type=ty;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fl);fl.connect(g);g.connect(MG);s.start(t,Math.random()*.9,d+.05)}
+const S={shot(){nz(.3,'lowpass',3000,.8,0,300);tn(150,35,.25,'square',.5);nz(.6,'lowpass',900,.25,.05)},
+glass(){for(let i=0;i<7;i++)nz(.18,'highpass',rnd(3000,7000),.3,i*.05);tn(2800,900,.3,'triangle',.15)},
+kick(){tn(100,28,.3,'sine',.9);nz(.15,'lowpass',600,.6);nz(.1,'highpass',2000,.2,.12)},
+cash(){tn(1800,1800,.07,'square',.12);tn(2500,2500,.35,'square',.12,.08)},
+beep(){tn(1300,1300,.09,'square',.12)},
+loot(){tn(700,1500,.12,'triangle',.25);nz(.3,'bandpass',4000,.15)},
+boom(){nz(1.6,'lowpass',1200,1,0,60);tn(70,18,1.4,'sine',1);nz(.8,'highpass',3000,.3,.1)},
+scream(){tn(500,1300,.6,'sawtooth',.08);tn(700,1500,.5,'square',.04,.05)},
+spark(){nz(.3,'highpass',5000,.3)},body(){tn(80,30,.2,'sine',.5);nz(.12,'lowpass',500,.3)},
+screech(){nz(1.2,'bandpass',2200,.3,0,1500)},step(){nz(.06,'lowpass',500,.12)},
+alarm(i){tn(i?760:1000,i?760:1000,.28,'square',.11)},
+siren(){tn(650,1150,.7,'sawtooth',.07);tn(1150,650,.7,'sawtooth',.07,.7)},
+radio(){tn(1500,1500,.05,'square',.05);nz(.4,'bandpass',1800,.08,.07)},
+vault(){nz(.8,'lowpass',400,.4,0,150);tn(60,50,.8,'square',.15)},slam(){tn(140,40,.18,'sine',.7);nz(.1,'lowpass',800,.4)}};
+function engine(){eo=AC.createOscillator();const g=AC.createGain(),f=AC.createBiquadFilter();eo.type='sawtooth';f.type='lowpass';f.frequency.value=500;g.gain.value=.15;eo.connect(f);f.connect(g);g.connect(MG);eo.frequency.value=50;eo.start()}
+/* ---------- SCÈNE ---------- */
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
+const sc=new THREE.Scene(),SK=0x141b2b;sc.background=new THREE.Color(SK);sc.fog=new THREE.Fog(SK,18,80);
+const cam=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,150);cam.rotation.order='YXZ';sc.add(cam);
+sc.add(new THREE.HemisphereLight(0xaab8ff,0x303040,.8));
+const sun=new THREE.DirectionalLight(0x8899cc,.4);sun.position.set(-10,20,10);sc.add(sun);
+[[0,3,-1],[0,3,-10]].forEach(p=>{const l=new THREE.PointLight(0xffe6b8,.9,16);l.position.set(...p);sc.add(l)});
+const alL=new THREE.PointLight(0xff1020,0,14);alL.position.set(0,3,-5);sc.add(alL);
+const M={},mat=c=>M[c]||(M[c]=new THREE.MeshLambertMaterial({color:c})),GL=new THREE.MeshLambertMaterial({color:0x9fe0ff,transparent:true,opacity:.28});
+const cols=[],SH=[];
+function bx(x,y,z,w,h,d,c,so=1,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m||mat(c));o.position.set(x,y,z);sc.add(o);if(so){o.k={x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2};cols.push(o.k);SH.push(o)}return o}
+function unsolid(o){if(!o.k)return;cols.splice(cols.indexOf(o.k),1);SH.splice(SH.indexOf(o),1);o.k=null}
+function rm(o){sc.remove(o);unsolid(o);const i=SH.indexOf(o);if(i>=0)SH.splice(i,1)}
+const W=0x7a6a58;
+bx(0,-.05,0,200,.1,200,0x23262e,0);bx(0,.03,6.5,90,.08,5,0x6c6f78,0);bx(0,.02,-5,12,.1,18,0xd8d0c0,0);bx(0,.03,-11,12,.1,6,0x8a8a90,0);
+bx(-6,1.75,-5,.3,3.5,18,W);bx(6,1.75,-5,.3,3.5,18,W);bx(0,3.55,-5,12.4,.1,18.4,0x2e2a28,0);
+bx(-3.5,1.75,4,5,3.5,.3,0,1,GL);bx(3.5,1.75,4,5,3.5,.3,0,1,GL);bx(0,3.1,4,2,.8,.3,0x222,0);
+bx(-5.6,1.75,-8,.8,3.5,.3,W);bx(1.3,1.75,-8,9.4,3.5,.3,W);bx(-4.3,3.05,-8,1.8,.9,.3,W,0);
+const sd=bx(-4.3,1.3,-8,1.8,2.6,.2,0x3a3a3a);
+bx(-2.35,1.75,-14,7.3,3.5,.3,W);bx(4.85,1.75,-14,2.3,3.5,.3,W);bx(2.5,3.15,-14,2.4,.7,.3,W,0);bx(2.5,1.4,-14.6,2.4,2.8,.2,0x111,0);
+const vd=bx(2.5,1.4,-13.75,2.4,2.8,.35,0x8a929c),stacks=[];
+for(let i=0;i<8;i++)stacks.push(bx(1.75+(i%4)*.5,.3+(i>>2)*.6,-14.3,.4,.3,.25,0x3b9b57,0));
+bx(-19,7,-5,12,14,22,0x2a3042);bx(19,7,-5,12,14,22,0x2a3042);
+const cv=document.createElement('canvas');cv.width=512;cv.height=96;const cx=cv.getContext('2d');cx.fillStyle='#111';cx.fillRect(0,0,512,96);cx.fillStyle='#f5c542';cx.font='bold 56px Georgia,serif';cx.textAlign='center';cx.fillText('BIJOUTERIE',256,68);
+const sg=new THREE.Mesh(new THREE.PlaneGeometry(4,.75),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv)}));sg.position.set(0,3.95,4.2);sc.add(sg);
+/* comptoir, caisse */
+bx(0,.55,-5,5,1.1,.9,0x3a2f28);bx(0,1.12,-5,5.1,.06,1,0xcfcfcf,0);bx(1.5,1.32,-5,.5,.35,.4,0x222,0);
+/* vitrines */
+const V=[[-4.4,1.5,38500],[-4.4,-2,26000],[4.4,1.5,41200],[4.4,-2,33800]].map(([x,z,val])=>{bx(x,.5,z,1.2,1,2.2,0x2a2a32);const gm=bx(x,1.3,z,1.2,.6,2.2,0,0,GL),v={x,z,val,br:0,lo:0,gm,gems:[]};gm.userData.glass=v;SH.push(gm);
+for(let i=0;i<7;i++){const g=new THREE.Mesh(new THREE.OctahedronGeometry(.09),new THREE.MeshBasicMaterial({color:[0xff2a5a,0x55e0ff,0xffe14a,0xffffff,0x7aff7a][i%5]}));g.position.set(x+rnd(-.35,.35),1.07,z+rnd(-.9,.9));sc.add(g);v.gems.push(g)}return v});
+/* caméras */
+const C=[[5.6,3.2,3.3],[5.6,3.2,-9.5]].map(([x,y,z])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.3,.25,.5),mat(0x222222)),l=new THREE.Mesh(new THREE.SphereGeometry(.07),new THREE.MeshBasicMaterial({color:0xff2222}));l.position.z=.28;m.add(l);m.position.set(x,y,z);sc.add(m);const c={m,l,x,z,alive:1};m.userData.cam=c;SH.push(m);return c});
+/* panneau d’alarme */
+const ap=bx(-5.8,1.6,-10,.15,.6,.5,0x888888,0),apl=new THREE.Mesh(new THREE.SphereGeometry(.06),new THREE.MeshBasicMaterial({color:0x22ff44}));apl.position.set(.1,.15,0);ap.add(apl);
+/* voitures */
+function car(c,pol){const g=new THREE.Group(),b=(w,h,d,x,y,z,cl)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(cl));m.position.set(x,y,z);g.add(m);return m};
+b(4.2,.7,1.9,0,.6,0,c);b(2.2,.6,1.7,-.2,1.2,0,pol?0x111111:0x222c3a);
+for(const x of[-1.4,1.4])for(const z of[-.95,.95]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.25,12),mat(0x111111));w.rotation.x=Math.PI/2;w.position.set(x,.35,z);g.add(w)}
+if(pol){g.r=b(.3,.15,.6,-.2,1.6,-.4,0xff0000);g.b=b(.3,.15,.6,-.2,1.6,.4,0x2266ff);g.l1=new THREE.PointLight(0xff2020,0,14);g.l2=new THREE.PointLight(0x2255ff,0,14);g.l1.position.set(0,2,-1);g.l2.position.set(0,2,1);g.add(g.l1,g.l2)}return g}
+const GC=car(0xe3b341);GC.position.set(6,0,11);sc.add(GC);
+/* PNJ */
+const npcs=[];
+function npc(x,z,c,role,code){const g=new THREE.Group(),p=(geo,cl,y,x0=0)=>{const m=new THREE.Mesh(geo,mat(cl));m.position.set(x0,y,0);g.add(m);return m};
+p(new THREE.BoxGeometry(.5,.8,.3),c,1.1);p(new THREE.SphereGeometry(.17,10,8),0xe0b090,1.7);p(new THREE.BoxGeometry(.4,.7,.25),0x222233,.4);
+const a=[-.32,.32].map(x=>{const q=new THREE.Group();q.position.set(x,1.45,0);const m=new THREE.Mesh(new THREE.BoxGeometry(.12,.6,.12),mat(c));m.position.y=-.3;q.add(m);g.add(q);return q});
+g.position.set(x,0,z);sc.add(g);const n={g,a,role,code,st:'idle',sp:rnd(3.2,4)};npcs.push(n);return n}
+const cashier=npc(-.5,-6.3,0x2c3e70,'staff',1);npc(1.8,-6.3,0x8a2c5c,'staff');npc(-2,.5,0x3a7d4a,'civ');npc(2.5,-1,0xb36a2e,'civ');
+/* arme */
+const gun=new THREE.Group();[[.07,.1,.4,0x222222,0],[.06,.05,.38,0x666666,.06]].forEach(([w,h,d,c,y])=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.y=y;gun.add(m)});gun.position.set(.2,-.2,-.45);cam.add(gun);
+const fl=new THREE.PointLight(0xffcc66,0,6);fl.position.set(.2,-.1,-.8);cam.add(fl);
+/* ---------- ÉTAT ---------- */
+const P={x:3,z:8};let yaw=.64,pitch=0,state='menu',t=0,money=0,disp=0,code=null,reg=0,door=0,kicks=0,alarmOn=0,alarmDis=0,vault=0,vLoot=0,c4=null,pol=null,calls={},cd=0,flt=0,held=0,lock=0,prevAct=0,aT=0,aN=0,sT=0,stepT=0,drT=0,shake=0,falling=0,lastLab='',chkT=0,mt;
+const keys={};let jx=0,jy=0,fireD=0,actD=0;
+function msg(s,ms=2600){const m=$('msg');m.textContent=s;m.style.opacity=1;clearTimeout(mt);mt=setTimeout(()=>m.style.opacity=0,ms)}
+function addM(n){money+=n;S.cash()}
+function dispatch(s,n){if(!pol&&calls[s]==null)calls[s]=n}
+function triggerAlarm(){if(!alarmOn&&!alarmDis){alarmOn=1;dispatch('alarm',30);msg('ALARME DÉCLENCHÉE — la police est prévenue',3200)}}
+function scare(){npcs.forEach(n=>{if(n.st=='idle'){if(n.role=='civ'){n.st='flee';S.scream()}else n.st='up'}})}
+function kill(n){n.st='dead';S.body();n.g.rotation.x=-Math.PI/2;n.g.position.y=.15;if(n.code)msg('Le caissier est mort : le code est perdu. Utilisez le C4.',3500);scare()}
+function breakG(v){if(v.br)return;v.br=1;rm(v.gm);S.glass();triggerAlarm();scare()}
+function killCam(c){if(!c.alive)return;c.alive=0;S.spark();c.l.material=new THREE.MeshBasicMaterial({color:0x111111});c.m.rotation.x=.9;msg('Caméra détruite')}
+function openV(){vault=1;unsolid(vd)}
+function boom(){S.boom();shake=1.2;$('fl').style.opacity=1;scare();if(alarmDis)dispatch('noise',25);else triggerAlarm();openV();msg('Coffre ouvert !')}
+function kick(){S.kick();shake=.35;kicks++;if(kicks>=3){door=1;falling=1;unsolid(sd);triggerAlarm();scare();msg('Porte du personnel enfoncée')}}
+function escape(){state='drive';yaw=((yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;gun.visible=false;$('stick').style.display='none';S.slam();S.screech();if(AC)engine()}
+function arrive(){pol={t:25};calls={};[[-45,-3,14.2],[45,12,15.6]].forEach(([x0,x1,z],i)=>{const c=car(0xf2f2f2,1);c.position.set(x0,0,z);if(i)c.rotation.y=Math.PI;c.userData.tx=x1;sc.add(c);(pol.cars=pol.cars||[]).push(c)});S.radio();msg('LA POLICE EST LÀ ! Fuyez !',4000)}
+function end(win){state='end';if(eo)eo.stop();const cams=C.filter(c=>c.alive).length,pen=win&&cams&&money>0,tot=pen?Math.floor(money*.75):money,f=n=>'$'+n.toLocaleString('en-US');
+$('hud').style.display=$('fire').style.display=$('act').style.display='none';$('end').style.display='flex';
+$('et').textContent=win?'Fuite réussie':'Arrêté par la police';
+$('ed').innerHTML=(win?(money?'Butin brut : '+f(money)+(pen?'<br>Caméras encore actives : identification, −25 %<br>':'<br>')+'<b style="color:#f5c542;font-size:26px">Net : '+f(tot)+'</b>':'Vous repartez les mains vides.'):'Le butin est saisi : '+f(0)+'<br>Butin perdu : '+f(money))}
+/* ---------- INTERACTIONS ---------- */
+function cands(){const L=[],add=(x,z,r,lab,hold,fn,fc)=>{L.push({x,z,r,lab,hold,fn,fc})};
+npcs.forEach(n=>{if(n.st=='dead'||n.st=='gone')return;const p=n.g.position;
+if(n.st!='up')add(p.x,p.z,3.6,'Braquer',0,()=>{n.st='up';S.scream();msg('Les mains en l’air !',1500)},1);
+else if(n.code&&!code)add(p.x,p.z,3.6,'Demander le code',1.3,()=>{code=String(1000+Math.floor(Math.random()*9000));S.beep();msg('Code du coffre : '+code,3500)},1)});
+if(!reg&&cashier.st!='idle')add(1.5,-3.8,2.2,'Vider la caisse',1.4,()=>{reg=1;addM(4200)});
+V.forEach(v=>{if(!v.br)add(v.x,v.z,2.5,'Briser la vitrine',.5,()=>breakG(v));else if(!v.lo)add(v.x,v.z,2.5,'Prendre les bijoux',1.6,()=>{v.lo=1;v.gems.forEach(g=>sc.remove(g));S.loot();addM(v.val)})});
+if(!door)add(-4.3,-6.9,2.4,'Enfoncer la porte ('+kicks+'/3)',0,kick);
+if(door&&alarmOn)add(-5.7,-10,2.4,'Désactiver l’alarme',2.4,()=>{alarmOn=0;alarmDis=1;delete calls.alarm;apl.material=new THREE.MeshBasicMaterial({color:0x444444});S.beep();msg('Alarme désactivée')});
+C.forEach(c=>{if(c.alive)add(c.x,c.z,3.2,'Détruire la caméra',.6,()=>killCam(c))});
+if(!vault){if(code)add(2.5,-12.4,2.6,'Saisir le code '+code,2.2,()=>{S.beep();setTimeout(S.beep,160);setTimeout(()=>{S.vault();openV();msg('Coffre ouvert')},500)});else if(!c4)add(2.5,-12.4,2.6,'Poser le C4',1.4,()=>{c4={t:5,b:0,m:bx(2.5,1.3,-13.45,.35,.22,.12,0xb02020,0)};msg('C4 posé — reculez !',3000)})}
+else if(!vLoot)add(2.5,-12.4,2.6,'Vider le coffre',3,()=>{vLoot=1;stacks.forEach(s=>sc.remove(s));S.loot();addM(275000)});
+add(6,11,4,'Fuir en voiture',0,escape);return L}
+function pick(){let b=null,bd=1e9;for(const c of cands()){const dx=c.x-P.x,dz=c.z-P.z,d=Math.hypot(dx,dz);if(d>c.r)continue;if(c.fc){const a=Math.atan2(-dx,-dz),da=((a-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;if(Math.abs(da)>.8)continue}if(d<bd){bd=d;b=c}}return b}
+function shoot(){if(cd>0||state!='play')return;cd=.3;S.shot();gun.position.z=-.35;fl.intensity=3;flt=.05;scare();
+const o=cam.position.clone(),d=new THREE.Vector3();cam.getWorldDirection(d);const h=new THREE.Raycaster(o,d,0,40).intersectObjects(SH,false)[0];let bt=h?h.distance:40,best=null;
+npcs.forEach(n=>{if(n.st=='dead'||n.st=='gone')return;const p=n.g.position,v=new THREE.Vector3(p.x-o.x,1.2-o.y,p.z-o.z),k=v.dot(d);if(k>0&&k<bt&&v.clone().sub(d.clone().multiplyScalar(k)).length()<.5){best=n;bt=k}});
+if(best)kill(best);else if(h){const u=h.object.userData;if(u.glass)breakG(u.glass);else if(u.cam)killCam(u.cam);else S.spark()}}
+/* ---------- MISE À JOUR ---------- */
+function hit(x,z){return cols.some(k=>x>k.x0-.35&&x<k.x1+.35&&z>k.z0-.35&&z<k.z1+.35)}
+function mv(dx,dz){if(!hit(P.x+dx,P.z))P.x+=dx;if(!hit(P.x,P.z+dz))P.z+=dz;P.x=Math.max(-40,Math.min(40,P.x));P.z=Math.max(-13.5,Math.min(16,P.z))}
+function upd(dt){t+=dt;cd-=dt;
+if(state=='play'){const sx=jx+((keys.d|0)-(keys.a|0)),sy=-jy+((keys.w|0)-(keys.s|0)),f=[-Math.sin(yaw),-Math.cos(yaw)],r=[Math.cos(yaw),-Math.sin(yaw)];
+let dx=r[0]*sx+f[0]*sy,dz=r[1]*sx+f[1]*sy;const l=Math.hypot(dx,dz);if(l>1){dx/=l;dz/=l}mv(dx*3.4*dt,dz*3.4*dt);
+if(l>.1){stepT-=dt*Math.min(l,1);if(stepT<0){S.step();stepT=.45}}
+cam.position.set(P.x+(Math.random()-.5)*shake*.1,1.65+Math.sin(t*9)*.025*Math.min(l,1),P.z+(Math.random()-.5)*shake*.1);cam.rotation.set(pitch,yaw,0);
+const b=pick(),act=actD||keys.e;if(b&&b.lab!=lastLab)held=0;lastLab=b?b.lab:'';$('lab').textContent=b?b.lab:'—';
+if(act&&b&&!lock){if(b.hold==0){if(!prevAct)b.fn()}else{held+=dt;if(held>=b.hold){held=0;lock=1;b.fn()}}}else if(!act){lock=0;held=0}
+prevAct=act;$('bar').style.width=b&&b.hold?held/b.hold*100+'%':'0';
+if((fireD||keys.f||keys[' '])&&cd<=0)shoot();
+}else if(state=='drive'){drT+=dt;const v=Math.min(32,drT*9);GC.position.x+=v*dt;cam.position.set(GC.position.x-.4,1.35,GC.position.z-.45);yaw+=(-Math.PI/2-yaw)*Math.min(1,dt*3);pitch*=.9;cam.rotation.set(pitch,yaw,0);if(eo)eo.frequency.value=45+v*5;if(drT>3.6)end(true)}
+gun.position.z+=(-.45-gun.position.z)*Math.min(1,dt*12);if(flt>0){flt-=dt;if(flt<=0)fl.intensity=0}
+shake=Math.max(0,shake-dt*1.5);$('fl').style.opacity=Math.max(0,+$('fl').style.opacity-dt*1.5);
+/* PNJ */
+npcs.forEach(n=>{const g=n.g;if(n.st=='flee'){const dx=-g.position.x,dz=6-g.position.z,d=Math.hypot(dx,dz);g.position.x+=dx/d*n.sp*dt;g.position.z+=dz/d*n.sp*dt;g.rotation.y=Math.atan2(dx,dz);g.position.y=Math.abs(Math.sin(t*12))*.05;
+if(g.position.z>4.8){n.st='gone';sc.remove(g);msg('Un civil s’est enfui — la police est prévenue',3000);dispatch('civ',22)}}
+if(n.st=='up')g.rotation.y=Math.atan2(P.x-g.position.x,P.z-g.position.z);
+n.a.forEach(a=>a.rotation.x+=((n.st=='up'?3:0)-a.rotation.x)*Math.min(1,dt*8))});
+/* porte, C4, coffre */
+if(falling&&sd.rotation.x>-1.45){sd.rotation.x-=dt*3;sd.position.y+=(.12-sd.position.y)*Math.min(1,dt*4)}
+if(vault&&vd.position.x<5.3)vd.position.x+=dt*1.2;
+if(c4&&!c4.d){c4.t-=dt;c4.b-=dt;if(c4.b<=0){S.beep();c4.b=Math.max(.1,c4.t*.14)}c4.m.visible=Math.sin(t*22)>0;if(c4.t<=0){c4.d=1;rm(c4.m);boom()}}
+/* alarme, caméras */
+alL.intensity=alarmOn&&Math.sin(t*8)>0?1.6:0;if(alarmOn){aT-=dt;if(aT<0){S.alarm(aN++%2);aT=.3}}
+C.forEach(c=>{if(c.alive){c.m.lookAt(P.x,1.5,P.z);c.l.visible=Math.sin(t*4)>-.3}});
+/* police */
+for(const k in calls){calls[k]-=dt;if(calls[k]<=0&&!pol)arrive()}
+if(pol){pol.t-=dt;sT-=dt;if(sT<0){S.siren();sT=1.4}
+pol.cars.forEach(c=>{const d=c.userData.tx-c.position.x;c.position.x+=Math.sign(d)*Math.min(Math.abs(d),Math.max(3,Math.abs(d)*1.2),24)*dt;const a=Math.sin(t*14)>0;c.r.visible=a;c.b.visible=!a;c.l1.intensity=a?2:0;c.l2.intensity=a?0:2});
+if(pol.t<=0&&state=='play')end(false)}
+$('vig').style.opacity=pol&&state=='play'?Math.max(0,1-pol.t/12)*(.5+.3*Math.sin(t*8)):0;
+/* HUD */
+disp+=(money-disp)*Math.min(1,dt*6);$('money').textContent='$'+Math.round(disp).toLocaleString('en-US');
+const cl=Object.values(calls);let s='';if(alarmOn)s+='<span style="color:#ff3b4e">ALARME</span><br>';
+if(pol)s+='<span style="color:#ff3b4e">POLICE SUR PLACE : '+Math.max(0,Math.ceil(pol.t))+' s</span>';else if(cl.length)s+='Police dans '+Math.max(0,Math.ceil(Math.min(...cl)))+' s';
+if(chkT<=0){chkT=.25;$('stat').innerHTML=s;const nv=V.filter(v=>v.lo).length,ok=b=>b?'✔':'○';
+$('chk').textContent=`${ok(reg)} Caisse   ${code?'✔ Code '+code:'○ Code'}\n${nv>=4?'✔':'○'} Vitrines ${nv}/4   ${ok(door)} Porte\n${ok(alarmDis)} Alarme   ${C.filter(c=>!c.alive).length}/2 Caméras\n${ok(vLoot)} Coffre`}chkT-=dt}
+let last=performance.now();
+(function loop(n){requestAnimationFrame(loop);const dt=Math.min(.05,(n-last)/1e3);last=n;if(state=='play'||state=='drive')upd(dt);R.render(sc,cam)})(last);
+addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+/* ---------- CONTRÔLES ---------- */
+let sid=null,so,lid=null,lp;const st=$('stick'),kn=st.firstElementChild;
+addEventListener('pointerdown',e=>{if(state!='play'||e.target.closest('.btn'))return;
+if(e.clientX<innerWidth*.45&&sid==null){sid=e.pointerId;so={x:e.clientX,y:e.clientY};st.style.left=so.x-50+'px';st.style.top=so.y-50+'px';st.style.display='block';kn.style.transform='none'}else if(lid==null){lid=e.pointerId;lp={x:e.clientX,y:e.clientY}}});
+addEventListener('pointermove',e=>{if(e.pointerId==sid){let dx=e.clientX-so.x,dy=e.clientY-so.y;const l=Math.hypot(dx,dy),m=Math.min(l,50);if(l>0){dx=dx/l*m;dy=dy/l*m}jx=dx/50;jy=dy/50;kn.style.transform=`translate(${dx}px,${dy}px)`}
+else if(e.pointerId==lid){yaw-=(e.clientX-lp.x)*.006;pitch=Math.max(-1.2,Math.min(1.2,pitch-(e.clientY-lp.y)*.006));lp={x:e.clientX,y:e.clientY}}});
+const up=e=>{if(e.pointerId==sid){sid=null;jx=jy=0;st.style.display='none'}if(e.pointerId==lid)lid=null};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+const bind=(id,set)=>{const b=$(id);b.onpointerdown=e=>{e.preventDefault();set(1)};b.onpointerup=b.onpointerleave=b.onpointercancel=()=>set(0)};
+bind('fire',v=>fireD=v);bind('act',v=>actD=v);
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+addEventListener('contextmenu',e=>e.preventDefault());
+$('go').onclick=()=>{initA();AC.resume();$('start').style.display='none';$('hud').style.display='block';$('fire').style.display=$('act').style.display='flex';state='play';msg('Entrez dans la bijouterie. Menacez le personnel.',4000);setTimeout(()=>{if(AC)S.radio()},800)};
+</script></body></html>
